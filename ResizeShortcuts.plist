@@ -3,10 +3,18 @@
 <plist version="1.0">
     <dict>
         <key>Label</key>
-        <string>app.ResizeShortcuts</string>
+        <string>ResizeShortcuts</string>
+
         <key>Program</key>
-        <string>/Applications/ResizeShortcuts</string>
+        <string>/Applications/Utilities/ResizeShortcuts</string>
+
+        <key>RunAtLoad</key>
+        <true/>
+
         <key>KeepAlive</key>
         <true/>
+
+        <key>StandardErrorPath</key>
+        <string>/tmp/ResizeShortcuts.log</string>
     </dict>
 </plist>

@@ -1,27 +1,42 @@
-I'm a big fan of the Windows 7 keyboard shortcuts that resize your current window. Since I do a lot of coding on a laptop screen, it's really important to be able to quickly show two windows side by side. I've been using [SizeUp](https://www.irradiatedsoftware.com/sizeup/) to mimic that behavior on OS X, but I knew it would be pretty simple to roll my own. So here it is, in about 110 lines of Objective-C. The exact keys used in Windows are already taken in OS X, so here's the keyboard shortcuts I used and their Windows equivalents:
+Brings the window resizing keyboard shortcuts from Windows 7 to MacOS. Similar to [SizeUp](https://www.irradiatedsoftware.com/sizeup/), but with fewer shortcuts. The exact keys used in Windows are already taken, so here's the keyboard shortcuts I used and their Windows equivalents:
 
-Action|OS X|Windows 7
+Action|Mac|Windows 7
 ------|----|---------
 Fit window to left half of screen|Command+Option+Left|Windows+Left
 Fit window to right half of screen|Command+Option+Right|Windows+Right
 Fit window to whole screen|Command+Option+Up|Windows+Up
 
 ### Install
-This will download the progam to /Applications, download a config file that will keep the program running across reboots, give the program execute permissions, and start it up with `launchd`.
-````
-curl -L -o /Applications/ResizeShortcuts https://github.com/theandrewdavis/osx-resize-shortcuts/releases/download/0.3/ResizeShortcuts
+First, download the program and launchd config file. The config file allows it to start on system boot.
+```
+curl -L -o /Applications/Utilities/ResizeShortcuts https://github.com/theandrewdavis/osx-resize-shortcuts/releases/download/0.4/ResizeShortcuts
 mkdir -p ~/Library/LaunchAgents
-curl -L -o ~/Library/LaunchAgents/com.ResizeShortcuts.plist https://github.com/theandrewdavis/osx-resize-shortcuts/releases/download/0.3/com.ResizeShortcuts.plist
-chmod ug+x /Applications/ResizeShortcuts
-launchctl load ~/Library/LaunchAgents/com.ResizeShortcuts.plist
+curl -L -o ~/Library/LaunchAgents/ResizeShortcuts.plist https://github.com/theandrewdavis/osx-resize-shortcuts/releases/download/0.4/ResizeShortcuts.plist
+chmod ug+x /Applications/Utilities/ResizeShortcuts
+```
+
+Then, give the program Accessibility and Input Monitoring permissions. It needs these to capture the keyboard input and resize the windows of other programs.
+```
+System Settings > Privacy & Security > Accessibility
+System Settings > Privacy & Security > Input Monitoring
+```
+
+Finally, start the program:
+```
+launchctl load ~/Library/LaunchAgents/ResizeShortcuts.plist
 ````
 
 ### Uninstall
 This will un-schedule the program in `launchd` and delete the program files.
 ````
-launchctl unload ~/Library/LaunchAgents/com.ResizeShortcuts.plist
-rm -f /Applications/ResizeShortcuts ~/Library/LaunchAgents/com.ResizeShortcuts.plist
+launchctl unload ~/Library/LaunchAgents/ResizeShortcuts.plist
+rm -f /Applications/Utilities/ResizeShortcuts ~/Library/LaunchAgents/ResizeShortcuts.plist
 ````
+
+### Build
+```
+xcrun clang main.c -o ResizeShortcuts -framework AppKit
+```
 
 ### References
 I wrote this with the help of the several excellent code samples and references below:
