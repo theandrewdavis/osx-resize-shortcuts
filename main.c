@@ -1,39 +1,20 @@
 #include <ApplicationServices/ApplicationServices.h>
+#include <dispatch/dispatch.h>
 
 static const int kLeftKey = 123;
 static const int kRightKey = 124;
 static const int kUpKey = 126;
 
-static CGEventRef
-onKeypress(CGEventTapProxy proxy, CGEventType type, CGEventRef event,
-    void *refcon)
+static CFMachPortRef g_tap = 0;
+
+static void
+resizeFrontWindow(CGKeyCode keycode)
 {
     CFArrayRef windows = 0;
     AXUIElementRef app = 0;
     AXUIElementRef focused = 0;
     AXValueRef new_origin = 0;
     AXValueRef new_size = 0;
-
-    // Are command and alt pressed? Skip if no
-
-    CGEventFlags flags = CGEventGetFlags(event);
-    if (!(flags & kCGEventFlagMaskCommand))
-        return event;
-    if (!(flags & kCGEventFlagMaskAlternate))
-        return event;
-
-    // Is this an arrow key? Skip if no
-
-    CGKeyCode keycode = (CGKeyCode)CGEventGetIntegerValueField(event,
-        kCGKeyboardEventKeycode);
-
-    if (keycode != kLeftKey && keycode != kRightKey && keycode != kUpKey)
-        return event;
-
-    // Do nothing on keydown event, wait for keyup
-
-    if (type == kCGEventKeyDown)
-        return 0;
 
     // Calculate the new window size
 
@@ -105,6 +86,10 @@ onKeypress(CGEventTapProxy proxy, CGEventType type, CGEventRef event,
 
     app = AXUIElementCreateApplication(pid);
 
+    // Don't hang if the target app is unresponsive
+
+    AXUIElementSetMessagingTimeout(app, 1.0);
+
     if (AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute,
         (CFTypeRef *)&focused))
     {
@@ -154,6 +139,50 @@ cleanup:
 
     if (app)
         CFRelease(app);
+}
+
+static CGEventRef
+onKeypress(CGEventTapProxy proxy, CGEventType type, CGEventRef event,
+    void *refcon)
+{
+    // macOS disables the tap on secure input or if a callback is slow
+
+    if (type == kCGEventTapDisabledByTimeout ||
+        type == kCGEventTapDisabledByUserInput)
+    {
+        fprintf(stderr, "Event tap disabled (%d), re-enabling\n", (int)type);
+        if (g_tap)
+            CGEventTapEnable(g_tap, true);
+        return event;
+    }
+
+    // Are command and alt pressed? Skip if no
+
+    CGEventFlags flags = CGEventGetFlags(event);
+    if (!(flags & kCGEventFlagMaskCommand))
+        return event;
+    if (!(flags & kCGEventFlagMaskAlternate))
+        return event;
+
+    // Is this an arrow key? Skip if no
+
+    CGKeyCode keycode = (CGKeyCode)CGEventGetIntegerValueField(event,
+        kCGKeyboardEventKeycode);
+
+    if (keycode != kLeftKey && keycode != kRightKey && keycode != kUpKey)
+        return event;
+
+    // Do nothing on keydown event, wait for keyup
+
+    if (type == kCGEventKeyDown)
+        return 0;
+
+    // Window resizing can be slow and could cause the tap to time out, so run
+    // it asynchronously
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        resizeFrontWindow(keycode);
+    });
 
     return 0;
 }
@@ -191,6 +220,7 @@ main(int argc, const char **argv)
         fprintf(stderr, "Failed to create event tap\n");
         goto cleanup;
     }
+    g_tap = tap;
     run_loop_source = CFMachPortCreateRunLoopSource(0, tap, 0);
     if (!run_loop_source)
     {
